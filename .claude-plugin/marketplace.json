@@ -1,0 +1,14 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "restart-check",
+  "description": "The restart-check mod for Claude Code.",
+  "owner": { "name": "DontGoToCollege", "url": "https://github.com/DontGoToCollege" },
+  "plugins": [
+    {
+      "name": "restart-check",
+      "description": "Reminds Claude to restart an app a build closed.",
+      "source": "./",
+      "category": "productivity"
+    }
+  ]
+}
