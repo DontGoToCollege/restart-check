@@ -1,6 +1,6 @@
 {
   "name": "restart-check",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "After a build or publish command, tells Claude if an app you were running from a project folder is gone: restart it if the command closed it, ask you if that's unclear.",
   "author": { "name": "DontGoToCollege", "url": "https://github.com/DontGoToCollege" },
   "license": "MIT"

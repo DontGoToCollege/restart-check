@@ -35,9 +35,12 @@ export function aimed(command: string, cwd: string, path: string): boolean {
 
 const listed = (gone: string[]) => gone.map(p => `Projects\\${p}`).join(', ')
 
-export function message(gone: string[]): string {
+export function message(gone: string[], isSubagent: boolean): string {
+  const what = `restart-check: this command closed ${listed(gone)}, and nothing from that project is running now. `
+  // Subagents can't start the owner's apps, so the main chat does it.
+  if (isSubagent) return `${what}Don't start it. Unless it was a test copy you started, put this in your report so the main chat restarts it.`
   return (
-    `restart-check: this command closed ${listed(gone)}, and nothing from that project is running now. ` +
+    what +
     'If the owner was running it (not a test copy you started this session), the rules say to start the new version again now, ' +
     'without asking: through WMI Win32_Process Create so it outlives the command, with the same arguments it normally runs with (for example --tray), ' +
     'then tell the owner it was restarted.'
@@ -69,7 +72,8 @@ export const register: Register = on => {
       if (!gone.length) return ran
       const ours = gone.filter(path => aimed(e.command, cwd, path))
       const other = gone.filter(path => !ours.includes(path))
-      const notes = [...(ours.length ? [message(ours)] : []), ...(other.length ? [unclear(other, e.agentId !== undefined)] : [])]
+      const isSubagent = e.agentId !== undefined
+      const notes = [...(ours.length ? [message(ours, isSubagent)] : []), ...(other.length ? [unclear(other, isSubagent)] : [])]
       return { ...ran, context: [...(ran.context ?? []), ...notes] }
     })
   }

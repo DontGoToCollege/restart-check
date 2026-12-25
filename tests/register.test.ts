@@ -88,6 +88,14 @@ test('a subagent is told to report an unclear one, not to ask or start it', asyn
   expect(notes.join(' ')).toContain("Don't start it")
 })
 
+test('a subagent that closed an app is told to leave the restart to the main chat', async ($, on) => {
+  const notes = await told($, on, [SCRIBER], 'Stop-Process -Name Scriber', { agentId: 'a1' })
+  expect(notes.join(' ')).toContain('this command closed')
+  expect(notes.join(' ')).toContain("Don't start it")
+  expect(notes.join(' ')).toContain('so the main chat restarts it')
+  expect(notes.join(' ')).not.toContain('start the new version')
+})
+
 test('names match as whole words only', () => {
   expect(aimed('taskkill /IM FileHub.exe', PROJECTS, 'Hub\\Hub.exe')).toBe(false)
   expect(aimed('taskkill /IM Hub.exe', PROJECTS, 'Hub\\Hub.exe')).toBe(true)
