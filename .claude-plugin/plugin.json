@@ -1,7 +1,7 @@
 {
   "name": "restart-check",
-  "version": "0.1.0",
-  "description": "After a build or publish command, tells Claude if it closed an app you were running from a project folder and didn't start it again, so Claude restarts the new version.",
+  "version": "0.2.0",
+  "description": "After a build or publish command, tells Claude if an app you were running from a project folder is gone: restart it if the command closed it, ask you if that's unclear.",
   "author": { "name": "DontGoToCollege", "url": "https://github.com/DontGoToCollege" },
   "license": "MIT"
 }

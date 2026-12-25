@@ -1,7 +1,9 @@
 import type { EngineInterface, Register } from 'claude-code'
 
-// Commands that can close or replace a running app: builds, publishes, installs, kills, scripts.
-const RISKY = /publish|build|deploy|release|install|stop-process|taskkill|\bkill\b|\.ps1|\.cmd|\.bat|dotnet|msbuild|npm|cargo|python/i
+// Commands that can close or replace a running app: publishes, installs, kills, exits, scripts.
+const CLOSES = /publish|deploy|release|install|stop-process|taskkill|\bkill\b|--exit|closemainwindow|\.(ps1|cmd|bat)\b/i
+// Commands checked at all: a build doesn't count as closing, but an app that vanishes during one is still asked about.
+const RISKY = new RegExp(`${CLOSES.source}|build|dotnet|msbuild|npm|cargo|python`, 'i')
 
 // Paths (relative to Projects) of every running program that was started from a project folder.
 const LIST =
@@ -21,14 +23,35 @@ export function closed(before: string[], after: string[]): string[] {
   return before.filter(path => !alive.has(project(path)))
 }
 
-export function message(gone: string[]): string {
-  const list = gone.map(p => `Projects\\${p}`).join(', ')
+/** Whether the command did it: it can close something, and it names this app or runs from inside its project. */
+export function aimed(command: string, cwd: string, path: string): boolean {
+  if (!CLOSES.test(command)) return false
+  const names = [project(path), path.split('\\').pop()!.replace(/\.exe$/i, '')]
   return (
-    `restart-check: this command closed ${list}, and nothing from that project is running now. ` +
+    names.some(n => new RegExp(`(?<!\\w)${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\w)`, 'i').test(command)) ||
+    `${cwd}\\`.replace(/\//g, '\\').toLowerCase().includes(`\\music\\claude\\projects\\${project(path)}\\`)
+  )
+}
+
+const listed = (gone: string[]) => gone.map(p => `Projects\\${p}`).join(', ')
+
+export function message(gone: string[]): string {
+  return (
+    `restart-check: this command closed ${listed(gone)}, and nothing from that project is running now. ` +
     'If the owner was running it (not a test copy you started this session), the rules say to start the new version again now, ' +
     'without asking: through WMI Win32_Process Create so it outlives the command, with the same arguments it normally runs with (for example --tray), ' +
     'then tell the owner it was restarted.'
   )
+}
+
+export function unclear(gone: string[], isSubagent: boolean): string {
+  const seen =
+    `restart-check: ${listed(gone)} was running before this command and isn't now, but it isn't clear that the command ` +
+    "closed it (the owner may have). Don't start it, and don't say the command closed it. "
+  const ask = 'the owner through the question box (AskUserQuestion) whether they closed it, offering to start it again'
+  return isSubagent
+    ? `${seen}Unless it was a test copy you started, put this in your report and say there that the main chat should ask ${ask}.`
+    : `${seen}Unless it was a test copy you started this session, ask ${ask}.`
 }
 
 export const register: Register = on => {
@@ -37,11 +60,17 @@ export const register: Register = on => {
       // shortcut: a background command finishes later, so it isn't checked.
       if (e.run_in_background || !RISKY.test(e.command)) return next(e)
       const before = await running($)
+      // Read before the command runs, which may move it.
+      const cwd = await $.session.cwd().catch(() => '')
       const ran = await next(e)
       if (!before?.length || ran.deny !== undefined) return ran
       const after = await running($)
       const gone = after ? closed(before, after) : []
-      return gone.length ? { ...ran, context: [...(ran.context ?? []), message(gone)] } : ran
+      if (!gone.length) return ran
+      const ours = gone.filter(path => aimed(e.command, cwd, path))
+      const other = gone.filter(path => !ours.includes(path))
+      const notes = [...(ours.length ? [message(ours)] : []), ...(other.length ? [unclear(other, e.agentId !== undefined)] : [])]
+      return { ...ran, context: [...(ran.context ?? []), ...notes] }
     })
   }
 }
